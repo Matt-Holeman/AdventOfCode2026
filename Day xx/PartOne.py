@@ -9,7 +9,7 @@ def main():
     end = time.time()
     print(f"Took: {round((end-start) * 10**3)}ms")
 
-def solve():
+def solve(file : str):
     return
 
 if __name__ == "__main__":
