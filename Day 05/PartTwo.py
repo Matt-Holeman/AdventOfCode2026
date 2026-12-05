@@ -47,17 +47,6 @@ def solve(file : str):
 
     print(sum(found_nums))
 
-
-    # for combination in itertools.product(buttons, repeat=2):
-    #     total = 0
-    #     path = ""
-    #     for c in combination: 
-    #         total = int(buttons[c](total)) 
-    #         path += f":{c}" if path != "" else c
-    #         if path not in seen_paths:
-    #             seen_paths[path] = total
-    #     found_nums.add(total)
-
 def app(total: int, num: int):
     if total > 999:
         return total
