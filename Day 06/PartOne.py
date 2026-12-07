@@ -11,12 +11,36 @@ def main():
     print(f"Took: {round((end-start) * 10**3)}ms")
 
 def solve(file : str):
-    links = {}
+    links = process_file(file)
     corner = 0
+
+    for l in links:
+        if(len(links[l])) == 2:
+            corner = l
+            break
+
+    for _ in range(math.ceil(math.sqrt(len(links))/2)-1):
+        next = (set(links[links[corner][0]]) & set(links[links[corner][1]])) - set([corner])
+        remove_location(links, list(links[corner]))
+        corner = list(next)[0]
+
+    print(corner)
+
+def remove_location(links: dict, removals: list):
+    for location in removals:
+        links.pop(location)
+        for link in links:
+            if location in links[link]:
+                links[link].remove(location)
+                
+def process_file(file: str):
+    links = {}
     for line in file:
         split_str = line.strip().split('-')
         a = split_str[0]
         for b in split_str[1].split(','):
+            a = int(a)
+            b = int(b)
             if b in links:
                 links[b].append(a)
             else:
@@ -26,30 +50,7 @@ def solve(file : str):
                 links[a].append(b)
             else:
                 links[a] = [b]
-
-    for _ in range(math.ceil(math.sqrt(len(links))/2)):
-        if corner == 0:
-            for l in links:
-                if(len(links[l])) == 2:
-                   corner = l
-                   break
-        else:
-            for d in links[links[corner][0]]:
-                if d != corner and d in links[links[corner][1]]:
-                    for l in list(links[corner]):
-                        remove_link(links, l)
-                    corner = d
-                    break
-
-    print(corner)
-
-
-def remove_link(links: dict, num: int):
-    links.pop(num)
-    for l in links:
-        if num in links[l]:
-            links[l].remove(num)
+    return links
             
-
 if __name__ == "__main__":
     main()
