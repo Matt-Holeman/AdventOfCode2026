@@ -56,6 +56,16 @@ DIRECTIONS = {
     'e': 'w',
     'w': 'e'
 }
+COSTS = {
+    '|': 2,
+    '-': 3,
+    'F': 5,
+    '7': 7,
+    'L': 11,
+    'J': 13,
+    '.': 0,
+    '#': 0
+}
 
 def available_pipes(board: dict, x: int, y: int, dir: str):
     out = []
@@ -117,3 +127,44 @@ def print_board(board: dict, hx: int=-1, hy: int=-1, pretty: bool=True):
             print(f"{ch} ", end='')
         print()
     print('=' * 25)
+
+def part_one(board: dict):
+    while True:
+        old_board = dict(board)
+        for y in range(board['y']+1):
+            for x in range(board['x']+1):
+                if board[x,y] != '.':
+                    continue
+
+                pipe_connections = []
+                all_connections = []
+
+                neighbours = {
+                    'n': board[(x, y-1)] if y > 0 else '#',
+                    'e': board[(x+1, y)] if x < board['x'] else '#',
+                    's': board[(x, y+1)] if y < board['y']  else '#',
+                    'w': board[(x-1, y)] if x > 0 else '#',
+                }
+
+                for d in DIRECTIONS:
+                    if neighbours[d] == '#':
+                        continue
+                    if neighbours[d] == '.':
+                        all_connections.append(d)
+                    elif d in DIRECTION_CHANGE[neighbours[d]]:
+                        pipe_connections.append(d)
+                        all_connections.append(d)
+
+                if len(pipe_connections) == 2:
+                    for d in DIRECTION_CHANGE:
+                        if len(set(DIRECTION_CHANGE[d].values()) & set(pipe_connections)) == 2:
+                            board[(x,y)] = d
+                            break
+                elif len(all_connections) == 2:
+                    for d in DIRECTION_CHANGE:
+                        if len(set(DIRECTION_CHANGE[d].values()) & set(all_connections)) == 2:
+                            board[(x,y)] = d
+                            break
+        if old_board == board:
+            break
+    return board
