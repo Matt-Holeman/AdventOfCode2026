@@ -1,7 +1,7 @@
 import time
 from Utils import *
 
-FILENAME = "./example.txt"
+FILENAME = "./input.txt"
 
 
 def main():
@@ -13,95 +13,100 @@ def main():
 
 def solve(file : str):
     board = process_file(file)
-    # print_board(board)
     board = part_one(board)
-    # print_board(board)
-    # old_board = dict(board)
-    choices = []
 
+    choices = []
+    path = []
     direction = 'n'
     position = (0,0)
+    i = 0
+    flood = [[0] * (board['y'] + 2) for _ in range(board['x'] + 2)]
+    flood_id = 0
+
+    print_board(board, path)
     
-    board['v'].append(position)
+    path.append(position)
     dot_count = len([b for b in board if board[b] == '.'])
 
-    for i in range(300):
-        
+    while True:
+        i += 1
+        # input("Enter...")
+        if i % 5000 == 0:
+            print(f"--- {i} ---")
+            print(f"Dot Count: {dot_count}")
+            print(f"Path: {len(path)}")
+
         if dot_count == 0:
-            print(i)
             break
 
-        choice = next_choice(board, position, direction)
-        
-        if choice and check_blocked_path(board, choice[0]): 
+        choice = next_choice(board, path, position, direction)
+
+        flood_id += 1
+        if choice and blocked_path(board, path, choice[0], flood, flood_id): 
             choice = None
 
         if choice:
-            position = choice[0]
-            direction = choice[1]
+            position, direction = choice
             possible_pipes = available_pipes(board, position[0], position[1], direction)
-            choices.append({
-                'p': possible_pipes if possible_pipes else [],
-                'd': direction,
-                'pos': position
-            })
+            choices.append((possible_pipes, position, direction, len(path)))
             
-            if len(possible_pipes) > 0:
+            if possible_pipes:
                 board[(position)] = possible_pipes[0]
                 dot_count -= 1
                 possible_pipes.pop(0)
         else:
             while choices:
-                c = choices[-1]
-                pos = c['pos']
-                if len(c['p']) > 0:
-                    position = pos
-                    direction = c['d']
-                    board[position] = c['p'].pop(0)
-                    board['v'] = board['v'][0:board['v'].index(pos)+1]
+                pipes, position, direction, path_len = choices[-1]
+                if pipes:
+                    board[position] = pipes.pop(0)
+                    del path[path_len:]
                     break
                 else:
                     choices.pop()
-                    board[pos] = '.'
+                    board[position] = '.'
                     dot_count += 1
-                    board['v'] = board['v'][0:board['v'].index(pos)]
-        # print_board(board, position[0], position[1])
-            
-    cost = 0
-    for y in range(board['y']+1):
-        for x in range(board['x']+1):
-            cost += COSTS[board[(x, y)]] * (1 + y + x * 1000)
-    print_board(board)
-    print(cost)
+                    del path[path_len-1:]
+        # print_board(board, path, position[0], position[1])
+    print_board(board, path, position[0], position[1])
+    print(cost(board))
     
-def check_blocked_path(board: dict, position: tuple):
+def blocked_path(board: dict, path: list, position: tuple, flood: list, flood_id: int):
     to_fill = []
-    visited = set(board['v'])
+    x, y = position
+    count = 0
+    path_set = set(path)
+
+    flood[x][y] = flood_id
     
-    for diff in DIRECTION_MOVEMENT.values():
-        nx, ny = position[0] + diff[0], position[1] + diff[1]
-        if nx < 0 or nx > board['x'] or ny < 0 or ny > board['y'] or board[(nx, ny)] == '#' or (nx, ny) in visited:
+    for dx, dy in DIRECTION_MOVEMENT.values():
+        nx, ny = x + dx, y + dy
+        if nx < 0 or nx > board['x'] or ny < 0 or ny > board['y'] or board[(nx, ny)] == '#' or (nx, ny) in path_set:
             to_fill = [position]
+            break
 
     if not to_fill:
         return False
 
-    filled = set()
-
     while to_fill:
-        current_pos = to_fill.pop()
-        filled.add(current_pos)
+        cx, cy = to_fill.pop()
 
-        for diff in DIRECTION_MOVEMENT.values():
-            nx, ny = current_pos[0] + diff[0], current_pos[1] + diff[1]
+        if count > 500:
+            return False
+
+        for dx, dy in DIRECTION_MOVEMENT.values():
+            nx, ny = cx + dx, cy + dy
             
-            if  nx < 0 or nx > board['x'] or ny < 0 or ny > board['y'] or board[(nx, ny)] == '#' or (nx, ny) in visited:
+            if  nx < 0 or nx > board['x'] or ny < 0 or ny > board['y']:
+                continue
+
+            if flood[nx][ny] == flood_id or board[(nx, ny)] == '#' or (nx, ny) in path_set:
                 continue
             
-            if (nx, ny) not in filled:
-                to_fill.append((nx, ny))
+            flood[nx][ny] = flood_id
+            count += 1
+            to_fill.append((nx, ny))
 
-    return (len(filled)-1 != board['s'] - board['o'] - len(visited))
+    return board['pathable'] != count + len(path_set)
 
 
 if __name__ == "__main__":

@@ -8,16 +8,6 @@ PRETTY_CONVERSION = {
     'L': '└',
     'J': '┘'
 }
-HIGHLIGHT = {
-    '#': '#',
-    '.': 'o',
-    '│': '║',
-    '─': '═',
-    '┌': '╔',
-    '┐': '╗',
-    '└': '╚',
-    '┘': '╝'
-}
 DIRECTION_CHANGE = {
     '|': {
         'n': 'n',
@@ -111,13 +101,11 @@ def process_file(file: str):
 
     board['x'] = x-1
     board['y'] = y-1
-    board['v'] = []
-    board['o'] = len([b for b in board if board[b] == '#'])
-    board['s'] = x * y
+    board['pathable'] = x * y - len([b for b in board if board[b] == '#'])
 
     return board
 
-def print_board(board: dict, hx: int=-1, hy: int=-1, filled: set=set()):
+def print_board(board: dict, visited: list, hx: int=-1, hy: int=-1, filled: set=set()):
     print("x ", end='')
     for x in range(board['x']+1):
         print(f"{str(x)[-1]} ", end='')
@@ -126,7 +114,7 @@ def print_board(board: dict, hx: int=-1, hy: int=-1, filled: set=set()):
         print(f"{str(y)[-1]} ", end='')
         for x in range(board['x']+1):
             ch = board[(x, y)]
-            ch = PRETTY_CONVERSION[board[(x, y)]] if (x,y) in board['v'] else ch
+            ch = PRETTY_CONVERSION[board[(x, y)]] if (x, y) in visited else ch
             if x == hx and y == hy:
                 ch = 'O'
             if (x,y) in list(filled):
@@ -135,7 +123,7 @@ def print_board(board: dict, hx: int=-1, hy: int=-1, filled: set=set()):
         print()
     print('=' * 25)
     
-def next_choice(board: dict, pos: tuple, dir: str):
+def next_choice(board: dict, visited: list, pos: tuple, dir: str):
     while True:
 
         if board[pos] not in DIRECTION_CHANGE or dir not in DIRECTION_CHANGE[board[pos]]:
@@ -144,14 +132,21 @@ def next_choice(board: dict, pos: tuple, dir: str):
         dir = DIRECTION_CHANGE[board[pos]][dir]
         pos = (pos[0] + DIRECTION_MOVEMENT[dir][0], pos[1] + DIRECTION_MOVEMENT[dir][1])
         
-        if pos in board['v']:
+        if pos in visited:
             break
 
-        board['v'].append(pos)
+        visited.append(pos)
 
         if board[pos] == '.':
             return (pos, dir)
     return None
+
+def cost(board: dict):
+    cost = 0
+    for y in range(board['y']+1):
+        for x in range(board['x']+1):
+            cost += COSTS[board[(x, y)]] * (1 + y + x * 1000)
+    return cost
 
 def part_one(board: dict):
     while True:
