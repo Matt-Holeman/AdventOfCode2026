@@ -111,10 +111,13 @@ def process_file(file: str):
 
     board['x'] = x-1
     board['y'] = y-1
+    board['v'] = []
+    board['o'] = len([b for b in board if board[b] == '#'])
+    board['s'] = x * y
 
     return board
 
-def print_board(board: dict, hx: int=-1, hy: int=-1, pretty: bool=True):
+def print_board(board: dict, hx: int=-1, hy: int=-1, filled: set=set()):
     print("x ", end='')
     for x in range(board['x']+1):
         print(f"{str(x)[-1]} ", end='')
@@ -122,11 +125,33 @@ def print_board(board: dict, hx: int=-1, hy: int=-1, pretty: bool=True):
     for y in range(board['y']+1):
         print(f"{str(y)[-1]} ", end='')
         for x in range(board['x']+1):
-            ch = PRETTY_CONVERSION[board[(x, y)]] if pretty else board[(x, y)]
-            ch = HIGHLIGHT[ch] if hx + hy > 0 and x == hx and y == hy else ch
+            ch = board[(x, y)]
+            ch = PRETTY_CONVERSION[board[(x, y)]] if (x,y) in board['v'] else ch
+            if x == hx and y == hy:
+                ch = 'O'
+            if (x,y) in list(filled):
+                ch = 'X'
             print(f"{ch} ", end='')
         print()
     print('=' * 25)
+    
+def next_choice(board: dict, pos: tuple, dir: str):
+    while True:
+
+        if board[pos] not in DIRECTION_CHANGE or dir not in DIRECTION_CHANGE[board[pos]]:
+            break
+
+        dir = DIRECTION_CHANGE[board[pos]][dir]
+        pos = (pos[0] + DIRECTION_MOVEMENT[dir][0], pos[1] + DIRECTION_MOVEMENT[dir][1])
+        
+        if pos in board['v']:
+            break
+
+        board['v'].append(pos)
+
+        if board[pos] == '.':
+            return (pos, dir)
+    return None
 
 def part_one(board: dict):
     while True:
@@ -168,3 +193,30 @@ def part_one(board: dict):
         if old_board == board:
             break
     return board
+
+# def neighbours_blocked(board: dict, x: int, y: int):
+#     print(f"Checking {(x,y)}")
+#     visited = set(board['v'])
+#     for head_dir in DIRECTION_MOVEMENT.values():
+#         c = 0
+#         hx, hy = x + head_dir[0], y + head_dir[1]
+#         print(f"- {(hx, hy)}")
+#         if hx < 0 or hy < 0 or hx > board['x'] or hy > board['y'] or (hx, hy) in visited:
+#             continue
+#         for direction in DIRECTION_MOVEMENT:
+#             d = DIRECTION_MOVEMENT[direction]
+#             nx, ny = hx + d[0], hy + d[1]
+#             p = board[(nx, ny)] if (nx, ny) in board else '#'
+#             print((nx, ny), p, end='')
+#             if p == '#' or (nx, ny) in visited:
+#                 continue
+#             if p == '.' or direction in DIRECTION_CHANGE[p]:
+#                 c += 1
+#                 print(' yes')
+#             else:
+#                 print(' no')
+#         if c < 2:
+#             print(f"Blocked {(hx,hy)}")
+#             return True
+#     print()
+#     return False
