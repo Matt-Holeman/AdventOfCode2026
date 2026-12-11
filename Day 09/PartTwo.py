@@ -21,93 +21,61 @@ def solve(file : str):
     direction = 'n'
     position = (0,0)
     flood = [[0] * (board['y'] + 2) for _ in range(board['x'] + 2)]
-    dot_count = len([b for b in board if board[b] == '.'])
     flood_id = 0
+    
+    print_board(board, path)
     
     path.append(position)
 
     while True:
         # input("Enter...")
-
-        if dot_count == 0:
+        # print(f"----- {i} -----")
+        if len(path) - board['pathable'] == 0:
             break
+        
+        if i % 1000 == 0:
+            print(len(path))
         
         i += 1
         flood_id += 1
         
-        if i % 1000 == 0:
-            print(i, len(path), dot_count)
-        
-        if blocked_path(board, path, position, flood, flood_id):
-            choice = None
-        else:
+        if not blocked_path(board, path, position, flood, flood_id):
             choice = next_choice(board, path, position, direction)
+            if choice:
+                position, direction = choice
+                possible_pipes = available_pipes(board, position, direction)
+                
+                if possible_pipes:
+                    board[(position)] = possible_pipes.pop(0)
+                    propagated_pipes = propagate_mandatory_pipes(board, position)
+                    choices.append((possible_pipes, position, direction, propagated_pipes, len(path)))
+                    
+                    looped = False
+                    
+                    for c in propagated_pipes:
+                        if is_looped(board, c):
+                            looped = True
+                            break
+                    if not looped:
+                        continue
 
-        if choice:
-            position, direction = choice
-            possible_pipes = available_pipes(board, position[0], position[1], direction)
-            choices.append((possible_pipes, position, direction, len(path)))
-            
-            if possible_pipes:
-                board[(position)] = possible_pipes[0]
-                dot_count -= 1
-                possible_pipes.pop(0)
-        else:
-            while choices:
-                pipes, position, direction, path_len = choices[-1]
-                if pipes:
-                    board[position] = pipes.pop(0)
-                    del path[path_len:]
-                    break
-                else:
-                    choices.pop()
-                    board[position] = '.'
-                    dot_count += 1
-                    del path[path_len-1:]
+        while choices:
+            pipes, position, direction, dots_changed, path_len = choices[-1]
+            for dot in dots_changed:
+                board[dot] = '.'
+            if pipes:
+                board[position] = pipes.pop(0)
+                del path[path_len:]
+                break
+            else:
+                choices.pop()
+                board[position] = '.'
+                del path[path_len-1:]
+        # print(choices)
         # print_board(board, path)
-    # print_board(board, path)
+    print_board(board, path)
     print(cost(board))
     print(i)
-    
-def dot_neighours(board: dict, path: list, position: tuple):
-    x, y = position
-    
-    for direction in ORTHODIAGONAL_MOVEMENT:
-        dx, dy = ORTHODIAGONAL_MOVEMENT[direction]
-        nx, ny = x + dx, y + dy
-        
-        if nx < 0 or nx > board['x'] or ny < 0 or ny > board['y']:
-            continue
-        
-        pipe = board[(nx, ny)]
-        
-        if pipe != '.' or (nx, ny) in path:
-            continue
-        
-        if n_count(board, path, (nx, ny)) < 2:
-            return False
-    return True
-    
-    
-def n_count(board: dict, path: list, position: tuple):
-    x, y = position
-    count = 0
-    
-    for direction in DIRECTION_MOVEMENT:
-        dx, dy = DIRECTION_MOVEMENT[direction]
-        nx, ny = x + dx, y + dy
-        
-        if nx < 0 or nx > board['x'] or ny < 0 or ny > board['y']:
-            continue
-
-        pipe = board[(nx, ny)]
-        
-        if pipe == '#':
-            continue
-
-        if pipe == '.' or direction in DIRECTION_CHANGE[pipe]:
-            count += 1
-    return count
 
 def blocked_path(board: dict, path: list, position: tuple, flood: list, flood_id: int):
     to_fill = []
@@ -123,16 +91,10 @@ def blocked_path(board: dict, path: list, position: tuple, flood: list, flood_id
             to_fill = [position]
             break
 
-    if not dot_neighours(board, path, position):
-        return True
-
-    if not to_fill:
-        return False
-
     while to_fill:
         cx, cy = to_fill.pop()
 
-        if count > 50:
+        if count > 100:
             return False
 
         for dx, dy in DIRECTION_MOVEMENT.values():
@@ -148,6 +110,7 @@ def blocked_path(board: dict, path: list, position: tuple, flood: list, flood_id
             count += 1
             to_fill.append((nx, ny))
 
+    # print_board(board, path, flood, flood_id)
     return board['pathable'] != count + len(path_set)
 
 
