@@ -12,7 +12,6 @@ def main():
 
 def solve(file : str):
     board = process_file(file)
-    # print_board(board)
 
     while True:
         old_board = dict(board)
@@ -53,15 +52,15 @@ def solve(file : str):
         if old_board == board:
             break
     
-    print_board(board)
+    # print_board(board)
 
     cost = 0
     for y in range(board['y']+1):
         for x in range(board['x']+1):
             cost += COSTS[board[(x, y)]] * (1 + y + x * 1000)
     print(cost)
-
-
+    
+    return board
 
 if __name__ == "__main__":
     main()

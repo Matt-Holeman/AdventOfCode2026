@@ -40,6 +40,16 @@ DIRECTION_MOVEMENT = {
     's': (0, 1),
     'w': (-1, 0)
 }
+ORTHODIAGONAL_MOVEMENT = {
+    'n': (0, -1),
+    'ne': (1, -1),
+    'e': (1, 0),
+    'se': (1, 1),
+    's': (0, 1),
+    'sw': (-1, 1),
+    'w': (-1, 0),
+    'nw': (-1, -1),
+}
 DIRECTIONS = {
     'n': 's',
     's': 'n',
@@ -105,7 +115,7 @@ def process_file(file: str):
 
     return board
 
-def print_board(board: dict, visited: list, hx: int=-1, hy: int=-1, filled: set=set()):
+def print_board(board: dict, path: list=[], hx: int=-1, hy: int=-1, flood: list=[], flood_id: int=-1):
     print("x ", end='')
     for x in range(board['x']+1):
         print(f"{str(x)[-1]} ", end='')
@@ -114,16 +124,16 @@ def print_board(board: dict, visited: list, hx: int=-1, hy: int=-1, filled: set=
         print(f"{str(y)[-1]} ", end='')
         for x in range(board['x']+1):
             ch = board[(x, y)]
-            ch = PRETTY_CONVERSION[board[(x, y)]] if (x, y) in visited else ch
+            ch = PRETTY_CONVERSION[board[(x, y)]] if (x, y) in path else ch
+            if flood and flood[x][y] == flood_id:
+                ch = 'X'
             if x == hx and y == hy:
                 ch = 'O'
-            if (x,y) in list(filled):
-                ch = 'X'
             print(f"{ch} ", end='')
         print()
-    print('=' * 25)
+    print('=' * 22)
     
-def next_choice(board: dict, visited: list, pos: tuple, dir: str):
+def next_choice(board: dict, path: list, pos: tuple, dir: str):
     while True:
 
         if board[pos] not in DIRECTION_CHANGE or dir not in DIRECTION_CHANGE[board[pos]]:
@@ -132,10 +142,10 @@ def next_choice(board: dict, visited: list, pos: tuple, dir: str):
         dir = DIRECTION_CHANGE[board[pos]][dir]
         pos = (pos[0] + DIRECTION_MOVEMENT[dir][0], pos[1] + DIRECTION_MOVEMENT[dir][1])
         
-        if pos in visited:
+        if pos in path:
             break
 
-        visited.append(pos)
+        path.append(pos)
 
         if board[pos] == '.':
             return (pos, dir)
@@ -147,71 +157,3 @@ def cost(board: dict):
         for x in range(board['x']+1):
             cost += COSTS[board[(x, y)]] * (1 + y + x * 1000)
     return cost
-
-def part_one(board: dict):
-    while True:
-        old_board = dict(board)
-        for y in range(board['y']+1):
-            for x in range(board['x']+1):
-                if board[x,y] != '.':
-                    continue
-
-                pipe_connections = []
-                all_connections = []
-
-                neighbours = {
-                    'n': board[(x, y-1)] if y > 0 else '#',
-                    'e': board[(x+1, y)] if x < board['x'] else '#',
-                    's': board[(x, y+1)] if y < board['y']  else '#',
-                    'w': board[(x-1, y)] if x > 0 else '#',
-                }
-
-                for d in DIRECTIONS:
-                    if neighbours[d] == '#':
-                        continue
-                    if neighbours[d] == '.':
-                        all_connections.append(d)
-                    elif d in DIRECTION_CHANGE[neighbours[d]]:
-                        pipe_connections.append(d)
-                        all_connections.append(d)
-
-                if len(pipe_connections) == 2:
-                    for d in DIRECTION_CHANGE:
-                        if len(set(DIRECTION_CHANGE[d].values()) & set(pipe_connections)) == 2:
-                            board[(x,y)] = d
-                            break
-                elif len(all_connections) == 2:
-                    for d in DIRECTION_CHANGE:
-                        if len(set(DIRECTION_CHANGE[d].values()) & set(all_connections)) == 2:
-                            board[(x,y)] = d
-                            break
-        if old_board == board:
-            break
-    return board
-
-# def neighbours_blocked(board: dict, x: int, y: int):
-#     print(f"Checking {(x,y)}")
-#     visited = set(board['v'])
-#     for head_dir in DIRECTION_MOVEMENT.values():
-#         c = 0
-#         hx, hy = x + head_dir[0], y + head_dir[1]
-#         print(f"- {(hx, hy)}")
-#         if hx < 0 or hy < 0 or hx > board['x'] or hy > board['y'] or (hx, hy) in visited:
-#             continue
-#         for direction in DIRECTION_MOVEMENT:
-#             d = DIRECTION_MOVEMENT[direction]
-#             nx, ny = hx + d[0], hy + d[1]
-#             p = board[(nx, ny)] if (nx, ny) in board else '#'
-#             print((nx, ny), p, end='')
-#             if p == '#' or (nx, ny) in visited:
-#                 continue
-#             if p == '.' or direction in DIRECTION_CHANGE[p]:
-#                 c += 1
-#                 print(' yes')
-#             else:
-#                 print(' no')
-#         if c < 2:
-#             print(f"Blocked {(hx,hy)}")
-#             return True
-#     print()
-#     return False
