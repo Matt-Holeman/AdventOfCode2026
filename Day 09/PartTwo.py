@@ -9,10 +9,9 @@ COSTS = {'|': 2, '-': 3, 'F': 5, '7': 7, 'L': 11, 'J': 13, '.': 0, '#': 0}
 
 def main():
     start = time.time()
-    with open(FILENAME, "r", encoding="utf-8") as file:
-        solve()
+    solve()
     end = time.time()
-    print(f"Took: {round((end-start) * 10**3)}ms")
+    print(f"Took: {round((end - start) * 10**3)}ms")
 
 def solve():
     board, pathable = process_file()
@@ -30,18 +29,30 @@ def solve():
 
     while len(path) < pathable:
         i += 1
+        
+        if i % 100 == 0:
+            print(i, len(path))
 
         if not blocked_path(board, len(path), visited, pos, pathable, flood, i):
-            choice = next_dot(board, path, visited, pos, d)
+            path_len_before = len(path)
+            choice = next_dot(board, path, visited, pos, d, pathable)
             if choice:
-                pos, d = choice
-                pipes = available_pipes(board, pos, d)
+                npos, nd = choice
+                if len(path) == pathable:
+                    break
+                pipes = available_pipes(board, npos, nd)
                 if pipes:
+                    pos, d = npos, nd
                     board[pos[1]][pos[0]] = pipes.pop(0)
                     prop = propagate_pipes(board, [(pos[0] + dx, pos[1] + dy) for dx, dy in MOVE.values()])
-                    choices.append((pipes, pos, d, prop, len(path)))
-                    if not any(is_looped(board, c, pathable) for c in prop):
+                    if prop is not None and not any(is_looped(board, c, pathable) for c in [pos] + prop):
+                        choices.append((pipes, pos, d, prop, len(path)))
                         continue
+                    choices.append((pipes, pos, d, prop or [], len(path)))
+                else:
+                    for vx, vy in path[path_len_before:]:
+                        visited[vy][vx] = 0
+                    del path[path_len_before:]
 
         while choices:
             pipes, pos, d, changed, plen = choices[-1]
@@ -49,12 +60,14 @@ def solve():
                 board[cy][cx] = '.'
             if pipes:
                 board[pos[1]][pos[0]] = pipes.pop(0)
-                prop = propagate_pipes(board, [(pos[0] + dx, pos[1] + dy) for dx, dy in MOVE.values()])
-                choices[-1] = (pipes, pos, d, prop, len(path))
                 for vx, vy in path[plen:]:
                     visited[vy][vx] = 0
                 del path[plen:]
-                break
+                prop = propagate_pipes(board, [(pos[0] + dx, pos[1] + dy) for dx, dy in MOVE.values()])
+                if prop is not None and not any(is_looped(board, c, pathable) for c in [pos] + prop):
+                    choices[-1] = (pipes, pos, d, prop, len(path))
+                    break
+                choices[-1] = (pipes, pos, d, prop or [], len(path))
             else:
                 choices.pop()
                 board[pos[1]][pos[0]] = '.'
@@ -105,6 +118,11 @@ def propagate_pipes(board, seeds):
                 forced.append(d)
                 possible.append(d)
 
+        if len(forced) > 2 or len(possible) < 2:
+            for fx, fy in completed:
+                board[fy][fx] = '.'
+            return None
+
         target = forced if len(forced) == 2 else (possible if len(possible) == 2 else None)
         if target:
             target_set = set(target)
@@ -118,7 +136,10 @@ def propagate_pipes(board, seeds):
 
 def is_looped(board, start_pos, pathable):
     x, y = start_pos
-    d = OPP[PIPES[board[y][x]][0]]
+    pipe = board[y][x]
+    if pipe not in PIPES:
+        return False
+    d = OPP[PIPES[pipe][0]]
     checked = set()
     while True:
         d = step_dir(board[y][x], d)
@@ -134,13 +155,19 @@ def is_looped(board, start_pos, pathable):
 
 def blocked_path(board, path_len, visited, pos, pathable, flood, fid):
     x, y = pos
-    stack = [pos]
-    flood[y][x] = fid
-    count = 0
-    
-    if not any(board[y + dy][x + dx] == '#' or visited[y + dy][x + dx] for dx, dy in MOVE.values()):
-        return False
-    
+    start = None
+    for dx, dy in MOVE.values():
+        nx, ny = x + dx, y + dy
+        if board[ny][nx] != '#' and not visited[ny][nx]:
+            start = (nx, ny)
+            break
+    if not start:
+        return path_len < pathable
+
+    stack = [start]
+    flood[start[1]][start[0]] = fid
+    count = 1
+
     while stack:
         cx, cy = stack.pop()
         for dx, dy in MOVE.values():
@@ -150,23 +177,30 @@ def blocked_path(board, path_len, visited, pos, pathable, flood, fid):
                 count += 1
                 stack.append((nx, ny))
 
-        if count > 1000:
-            return False
     return pathable != count + path_len
 
-def next_dot(board, path, visited, pos, d):
+def next_dot(board, path, visited, pos, d, pathable):
     x, y = pos
+    added = []
     while True:
         d = step_dir(board[y][x], d)
         if not d:
+            for vx, vy in added:
+                visited[vy][vx] = 0
             return None
         dx, dy = MOVE[d]
         x, y = x + dx, y + dy
         if visited[y][x]:
-            return (x, y), d
-        path.append((x, y))
+            if (x, y) == path[0] and len(path) + len(added) == pathable:
+                path.extend(added)
+                return (x, y), d
+            for vx, vy in added:
+                visited[vy][vx] = 0
+            return None
+        added.append((x, y))
         visited[y][x] = 1
         if board[y][x] == '.':
+            path.extend(added)
             return (x, y), d
 
 def available_pipes(board, pos, d):
