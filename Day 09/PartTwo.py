@@ -1,8 +1,7 @@
 import time
 from Utils import *
-from PartOne import solve as part_one
 
-FILENAME = "./input.txt"
+FILENAME = "./example.txt"
 
 
 def main():
@@ -13,81 +12,107 @@ def main():
     print(f"Took: {round((end-start) * 10**3)}ms")
 
 def solve(file : str):
-    board = part_one(file)
-
     choices = []
+    visited = []
     path = []
     i = 0
-    direction = 'n'
-    position = (0,0)
-    flood = [[0] * (board['y'] + 2) for _ in range(board['x'] + 2)]
     flood_id = 0
     
+    board, pathable = process_file(file)
     print_board(board, path)
+    board = part_one(board)
+    
+    flood = [[0] * len(board[0]) for _ in range(len(board))]
+    visited = [[0] * len(board[0]) for _ in range(len(board))]
+    
+    direction = 'n'
+    position = (1,1)
+    visited[1][1] = 1
+    
+    start = time.time()
+    
+    # print("Starting Board:")
+    # print_board(board, path)
     
     path.append(position)
 
     while True:
-        # input("Enter...")
-        # print(f"----- {i} -----")
-        if len(path) - board['pathable'] == 0:
-            break
         
         if i % 1000 == 0:
-            print(len(path))
+            end = time.time()
+            print(i, len(path), pathable, f"{round((end-start) * 10**3)}ms")
+            start = time.time()
+
+        if len(path) - pathable == 0:
+            break
         
         i += 1
         flood_id += 1
         
-        if not blocked_path(board, path, position, flood, flood_id):
-            choice = next_choice(board, path, position, direction)
+        if not blocked_path(board, len(path), visited, position, pathable, flood, flood_id):
+            choice = next_dot(board, path, visited, position, direction)
             if choice:
                 position, direction = choice
+                x, y = position
                 possible_pipes = available_pipes(board, position, direction)
                 
                 if possible_pipes:
-                    board[(position)] = possible_pipes.pop(0)
+                    board[y][x] = possible_pipes.pop(0)
                     propagated_pipes = propagate_mandatory_pipes(board, position)
                     choices.append((possible_pipes, position, direction, propagated_pipes, len(path)))
+                    # print(f"Choice Made: {position, direction}")
+                    # print(f"Pipes Propagated: {propagated_pipes}")
+                    # print_board(board, path)
                     
                     looped = False
                     
                     for c in propagated_pipes:
-                        if is_looped(board, c):
+                        if is_looped(board, c, pathable):
                             looped = True
                             break
                     if not looped:
                         continue
 
         while choices:
+            # print(f"Backtracking...")
             pipes, position, direction, dots_changed, path_len = choices[-1]
-            for dot in dots_changed:
-                board[dot] = '.'
+            px, py = position
+            for dx, dy in dots_changed:
+                board[dy][dx] = '.'
+            # print(f"Dots Reverted: {dots_changed}")
+            # print_board(board, path)
             if pipes:
-                board[position] = pipes.pop(0)
+                board[py][px] = pipes.pop(0)
+                # print(f"New Pipe.")
+                # print_board(board, path)
+                choices.pop()
+                choices.append((pipes, position, direction, propagate_mandatory_pipes(board, position), len(path)))
+                for vx, vy in path[path_len:]:
+                    visited[vy][vx] = 0
                 del path[path_len:]
                 break
             else:
                 choices.pop()
-                board[position] = '.'
+                board[py][px] = '.'
+                # print(f"New Dot.")
+                # print_board(board, path)
+                for vx, vy in path[path_len-1:]:
+                    visited[vy][vx] = 0
                 del path[path_len-1:]
-        # print(choices)
-        # print_board(board, path)
     print_board(board, path)
     print(cost(board))
     print(i)
 
-def blocked_path(board: dict, path: list, position: tuple, flood: list, flood_id: int):
+def blocked_path(board: list, path_len: int, visited: list, position: tuple, pathable: int, flood: list, flood_id: int):
     to_fill = []
     x, y = position
     count = 0
-    path_set = set(path)
 
-    flood[x][y] = flood_id
-    
+    flood[y][x] = flood_id
+
     for dx, dy in DIRECTION_MOVEMENT.values():
         nx, ny = x + dx, y + dy
-        if nx < 0 or nx > board['x'] or ny < 0 or ny > board['y'] or board[(nx, ny)] == '#' or (nx, ny) in path_set:
+        if board[ny][nx] == '#' or visited[ny][nx]:
             to_fill = [position]
             break
 
@@ -99,19 +124,15 @@ def blocked_path(board: dict, path: list, position: tuple, flood: list, flood_id
 
         for dx, dy in DIRECTION_MOVEMENT.values():
             nx, ny = cx + dx, cy + dy
-            
-            if  nx < 0 or nx > board['x'] or ny < 0 or ny > board['y']:
+
+            if flood[ny][nx] == flood_id or board[ny][nx] == '#' or visited[ny][nx]:
                 continue
 
-            if flood[nx][ny] == flood_id or board[(nx, ny)] == '#' or (nx, ny) in path_set:
-                continue
-            
-            flood[nx][ny] = flood_id
+            flood[ny][nx] = flood_id
             count += 1
             to_fill.append((nx, ny))
 
-    # print_board(board, path, flood, flood_id)
-    return board['pathable'] != count + len(path_set)
+    return pathable != count + path_len
 
 
 if __name__ == "__main__":
